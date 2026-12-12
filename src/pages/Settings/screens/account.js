@@ -24,6 +24,7 @@ import { drawQrCode } from '../../../utils/qrCanvas.js'
 import { getRommAccount, startRommLink, unlinkRomm } from '../../../services/gamesApi.js'
 import { forgetPlexMoonbase, getPlexMoonbaseAddress, normalizeMoonbaseAddress, setPlexMoonbaseAddress } from '../../../services/plexMoonbase.js'
 import { plexMoonbaseUrl } from '../../../utils/plexUrls.js'
+import { getActiveServer } from '../../../services/multiServerManager.js'
 import { KIDS_PIN, clearedLockout, hashPin, isPinShaped, lockoutRemaining, pinMatches, registerFailedAttempt, tooManyAttempts } from '../../../utils/pinLockout.js'
 import { PIN_ACCEPTED, dropSignInPin, refreshSignInPin, signInPinChanges, signInPinFor, signInPinMessage, storeSignInPin, verifySignInPin } from '../../../utils/signInPin.js'
 import { buttonsBlock, inputBlock, spinnerBlock, cancelSave } from '../../../ui/components/settings/blocks.js'
@@ -387,7 +388,14 @@ const seerrLogin = async (page) => {
   f.error = ''
   page.refresh()
   try {
-    await seerrApi.moonfinLogin(username, f.password, plexAccount ? 'plex' : f.authType)
+    if (plexAccount) {
+      // Seerr's Plex sign-in takes the plex.tv token of the account signed in to the app.
+      const authToken = ((await getActiveServer().catch(() => null)) || {}).plexToken || null
+      if (!authToken) throw new Error($L('Sign in to Moonfin with your Plex account again, then try once more.'))
+      await seerrApi.moonfinLogin('', '', 'plex', authToken)
+    } else {
+      await seerrApi.moonfinLogin(username, f.password, f.authType)
+    }
     f.password = ''
     f.message = $L('Signed in to {seerrLabel}.').replace('{seerrLabel}', label)
     syncState(page).status = $L('Connected via Moonfin!')
